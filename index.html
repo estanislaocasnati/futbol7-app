@@ -84,6 +84,7 @@
     .nominee-card.cry-active { background: var(--rose-dim); border-color: var(--rose); color: #fecdd3; }
 
     .btn { padding: 10px 14px; border-radius: 9px; font-weight: 700; font-size: 0.82rem; border: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-emerald { background: var(--emerald); color: #052e16; }
     .btn-amber { background: var(--amber); color: #451a03; }
     .btn-whatsapp { background: #25d366; color: #fff; }
@@ -230,20 +231,20 @@
     <section id="sec-admin" class="section">
       <div class="card" style="border-color:rgba(245,158,11,0.4);">
         <div class="card-header">
-          <div class="card-title" style="color:var(--amber);">📝 Publicar Partido y Goleadores</div>
+          <div class="card-title" style="color:var(--amber);">📝 Publicar Resultado del Partido</div>
         </div>
         <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:8px; margin-bottom:10px;">
-          <input type="text" id="admFecha" class="input" placeholder="Fecha (Ej: Mié 4 Nov)" />
+          <input type="text" id="admFecha" class="input" placeholder="Fecha (Ej: Mié 18 Nov)" />
           <input type="number" id="admGolesClaro" class="input mono" placeholder="Goles Claro" value="0" />
           <input type="number" id="admGolesOscuro" class="input mono" placeholder="Goles Oscuro" value="0" />
         </div>
-        <input type="text" id="admGoleadoresTexto" class="input" placeholder="Goleadores (Ej: Gonza D x1, Cote E x3...)" style="margin-bottom:10px;" />
-        <button class="btn btn-amber" style="width:100%;" onclick="publishNewMatch()">🚀 Publicar Partido y Actualizar Goles</button>
+        <p style="font-size:0.74rem; color:var(--muted); margin-bottom:10px;">Los goles individuales los carga cada jugador al votar. Solo se suma +1 PJ a los 14 que jugaron y +1 PG a los 7 ganadores.</p>
+        <button class="btn btn-amber" id="publishMatchBtn" style="width:100%;" onclick="publishNewMatch()">🚀 Publicar Resultado y Sumar PJ / PG</button>
       </div>
 
       <div class="card">
         <div class="card-header">
-          <div class="card-title">🛠️ Censo Base (1-5) y Goles</div>
+          <div class="card-title">🛠️ Censo Base (1-5) y Estadísticas</div>
           <div style="display:flex; gap:6px;">
             <input type="text" id="newGuestName" class="input" placeholder="Nombre Invitado..." style="width:140px;" />
             <button class="btn btn-emerald" onclick="addGuestPlayer()">+ Invitado</button>
@@ -297,12 +298,10 @@
     const QUORUM_PER_TEAM = 4;
     let players = [], currentMatch = null, currentVotes = [];
     let loggedPlayer = null, selectedLoginPlayerId = null;
-    let tempRatings = {}, selectedMvpId = null, selectedCryId = null;
+    let tempRatings = {}, selectedMvpId = null, selectedCryId = null, myGoalsScored = 0;
     let selectedConvocados = [], activeTeamsState = { claro: [], oscuro: [] };
     let sorteoTemporal = null;
-
-    const FALLBACK_CLARO_NAMES = ['Andres B', 'Cristian D', 'Fede Riveros (Inv)', 'Franco M', 'Manu S', 'Martin R', 'Nahuel B'];
-    const FALLBACK_OSCURO_NAMES = ['Bruno L', 'Cote E', 'Gonza D', 'Lao C', 'Manu M', 'Santi Moyano (Inv)', 'Tomas A'];
+    let isPublishingMatch = false, isSubmittingVote = false;
 
     function showToast(msg) {
       const t = document.getElementById('toast');
@@ -321,31 +320,16 @@
         try { arr = JSON.parse(raw); } catch(e) { return []; }
       }
       if (!Array.isArray(arr)) return [];
-      return arr.map(x => Number(typeof x === 'object' && x !== null ? x.id : x)).filter(n => !isNaN(n) && n > 0);
+      return [...new Set(arr.map(x => Number(typeof x === 'object' && x !== null ? x.id : x)).filter(n => !isNaN(n) && n > 0))];
     }
 
-    function normalizeStr(s) {
-      return (s || '').toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-    }
-
+    // Devuelve exclusivamente los equipos del último partido jugado (nunca los del próximo sorteo)
     function getMatchTeamsForVoting() {
-      let cIds = currentMatch ? parseTeamIds(currentMatch.equipo_claro) : [];
-      let oIds = currentMatch ? parseTeamIds(currentMatch.equipo_oscuro) : [];
-
-      if (cIds.length === 0 || oIds.length === 0) {
-        const actC = parseTeamIds(activeTeamsState.claro);
-        const actO = parseTeamIds(activeTeamsState.oscuro);
-        if (actC.length > 0 && actO.length > 0) {
-          cIds = actC;
-          oIds = actO;
-        } else {
-          const normClaro = FALLBACK_CLARO_NAMES.map(normalizeStr);
-          const normOscuro = FALLBACK_OSCURO_NAMES.map(normalizeStr);
-          cIds = players.filter(p => normClaro.includes(normalizeStr(p.nombre))).map(p => Number(p.id));
-          oIds = players.filter(p => normOscuro.includes(normalizeStr(p.nombre))).map(p => Number(p.id));
-        }
-      }
-      return { claro: cIds, oscuro: oIds };
+      if (!currentMatch) return { claro: [], oscuro: [] };
+      return {
+        claro: parseTeamIds(currentMatch.equipo_claro),
+        oscuro: parseTeamIds(currentMatch.equipo_oscuro)
+      };
     }
 
     async function loadAllData() {
@@ -376,6 +360,8 @@
         } catch (e) {
           currentVotes = [];
         }
+      } else {
+        currentVotes = [];
       }
 
       try {
@@ -563,7 +549,6 @@
       const rM = document.getElementById('rankMvp');
       const rC = document.getElementById('rankCry');
 
-      // Win Rate ordenado por porcentaje y desempate por partidos ganados
       const sortedWinrate = [...players].sort((a,b) => {
         const rateA = a.pj > 0 ? (a.pg / a.pj) : 0;
         const rateB = b.pj > 0 ? (b.pg / b.pj) : 0;
@@ -573,10 +558,8 @@
 
       if (rW) rW.innerHTML = renderList(sortedWinrate, p => `${p.pj ? Math.round((p.pg/p.pj)*100) : 0}% (${p.pg || 0}/${p.pj || 0})`);
       
-      // Goleadores ordenados directamente por la columna goles de la tabla jugadores (controlada desde Admin)
       const sortedGoals = [...players].sort((a,b) => (b.goles || 0) - (a.goles || 0));
       if (rG) rG.innerHTML = renderList(sortedGoals, p => `${p.goles || 0} ⚽`);
-      
       if (rM) rM.innerHTML = renderList([...players].sort((a,b) => (b.mvps || 0) - (a.mvps || 0)), p => `${p.mvps || 0} ⭐`);
       if (rC) rC.innerHTML = renderList([...players].sort((a,b) => (b.lloron || 0) - (a.lloron || 0)), p => `${p.lloron || 0} 😭`);
     }
@@ -588,29 +571,46 @@
         area.innerHTML = `<p style="color:var(--muted); font-size:0.82rem;">Iniciá sesión para poder votar.</p>`; 
         return; 
       }
+      if (!currentMatch) {
+        area.innerHTML = `<p style="color:var(--muted); font-size:0.82rem;">Todavía no hay ningún partido cargado para votar.</p>`;
+        return;
+      }
 
       const already = currentVotes.find(v => Number(v.votante_id) === Number(loggedPlayer.id));
       if (already) { 
-        area.innerHTML = `<div style="padding:14px; background:var(--emerald-dim); border-radius:10px; color:#6ee7b7; font-weight:700;">✅ Ya enviaste tu voto anónimo en esta fecha.</div>`; 
+        area.innerHTML = `<div style="padding:14px; background:var(--emerald-dim); border-radius:10px; color:#6ee7b7; font-weight:700;">✅ Ya enviaste tu voto anónimo y tus goles en esta fecha.</div>`; 
         return; 
       }
 
       const teams = getMatchTeamsForVoting();
       const matchIds = [...teams.claro, ...teams.oscuro];
-      let matchPlayers = players.filter(p => matchIds.includes(Number(p.id)) && Number(p.id) !== Number(loggedPlayer.id));
 
-      if (matchPlayers.length === 0 && players.length > 0) {
-        matchPlayers = players.filter(p => Number(p.id) !== Number(loggedPlayer.id));
+      // Bloqueo estricto: si no jugó el último partido, no puede votar
+      if (matchIds.length === 0 || !matchIds.includes(Number(loggedPlayer.id))) {
+        area.innerHTML = `<div style="padding:14px; background:var(--rose-dim); border:1px solid var(--rose); border-radius:10px; color:#fecdd3; font-size:0.84rem; font-weight:600;">🚫 No jugaste este partido, por lo que no podés votar en esta fecha.</div>`;
+        return;
       }
 
+      const matchPlayers = players.filter(p => matchIds.includes(Number(p.id)) && Number(p.id) !== Number(loggedPlayer.id));
+
       if (matchPlayers.length === 0) {
-        area.innerHTML = `<p style="color:var(--muted); font-size:0.82rem;">Cargando lista de jugadores...</p>`;
+        area.innerHTML = `<p style="color:var(--muted); font-size:0.82rem;">No se encontraron compañeros asignados a este partido.</p>`;
         return;
       }
 
       area.innerHTML = `
+        <div style="margin-bottom:16px; padding:12px; background:rgba(16,185,129,0.08); border:1px solid var(--emerald); border-radius:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <strong style="font-size:0.84rem; color:var(--emerald);">⚽ ¿Cuántos goles hiciste hoy?</strong>
+            <div style="font-size:0.72rem; color:var(--muted);">Se suman directo a tu tabla histórica.</div>
+          </div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            ${[0,1,2,3,4,5,6,7].map(g => `<button class="rate-btn ${myGoalsScored===g?'selected':''}" onclick="myGoalsScored=${g};renderVote()">${g}</button>`).join('')}
+          </div>
+        </div>
+
         <div style="margin-bottom:14px;">
-          <p style="font-size:0.78rem; color:var(--muted); margin-bottom:10px;">Puntuá el desempeño (1 al 5) de los que jugaron el partido (menos a vos mismo):</p>
+          <p style="font-size:0.78rem; color:var(--muted); margin-bottom:10px;">Puntuá el desempeño (1 al 5) de tus compañeros (menos a vos mismo):</p>
           ${matchPlayers.map(p => `
             <div class="vote-item">
               <strong>${p.nombre}</strong>
@@ -623,49 +623,86 @@
         <div style="margin:14px 0;"><strong style="font-size:0.82rem; color:var(--rose);">😭 Elegí al Llorón de faltas:</strong>
           <div class="nominee-grid">${matchPlayers.map(p => `<div class="nominee-card ${Number(selectedCryId)===Number(p.id)?'cry-active':''}" onclick="selectedCryId=${p.id};renderVote()" >${p.nombre}</div>`).join('')}</div>
         </div>
-        <button class="btn btn-emerald" style="width:100%; margin-top:10px;" onclick="submitVote()">🔒 Enviar Voto Anónimo</button>`;
+        <button class="btn btn-emerald" id="submitVoteBtn" style="width:100%; margin-top:10px;" onclick="submitVote()">🔒 Enviar Voto y Mis Goles</button>`;
     }
 
     function setRate(pid, val) { tempRatings[pid] = val; renderVote(); }
 
     async function submitVote() {
+      if (isSubmittingVote) return;
       if (!selectedMvpId || !selectedCryId) { showToast('⚠️ Elegí MVP y Llorón antes de enviar'); return; }
-      if (!currentMatch) { showToast('⚠️ No hay un partido registrado para asociar el voto'); return; }
+      if (!currentMatch || !loggedPlayer) { showToast('⚠️ No hay un partido registrado para asociar el voto'); return; }
 
       const teams = getMatchTeamsForVoting();
-      const isClaro = teams.claro.includes(Number(loggedPlayer.id));
-      const equipoVotante = isClaro ? 'claro' : 'oscuro';
-
-      const { error } = await db.from('votos').insert({
-        partido_id: currentMatch.id, 
-        votante_id: loggedPlayer.id,
-        equipo_votante: equipoVotante, 
-        mvp_id: selectedMvpId, 
-        lloron_id: selectedCryId, 
-        puntajes: tempRatings
-      });
-
-      if (error) { 
-        showToast('❌ Error al votar: ' + error.message); 
-        return; 
+      const matchIds = [...teams.claro, ...teams.oscuro];
+      if (!matchIds.includes(Number(loggedPlayer.id))) {
+        showToast('🚫 No jugaste este partido, no podés votar');
+        return;
       }
 
-      const mvpP = players.find(p => Number(p.id) === Number(selectedMvpId));
-      const cryP = players.find(p => Number(p.id) === Number(selectedCryId));
-      if (mvpP) await db.from('jugadores').update({ mvps: Number(mvpP.mvps || 0) + 1 }).eq('id', mvpP.id);
-      if (cryP) await db.from('jugadores').update({ lloron: Number(cryP.lloron || 0) + 1 }).eq('id', cryP.id);
+      isSubmittingVote = true;
+      const btn = document.getElementById('submitVoteBtn');
+      if (btn) btn.disabled = true;
 
-      for (const [targetId, score] of Object.entries(tempRatings)) {
-        const targetPlayer = players.find(p => Number(p.id) === Number(targetId));
-        if (targetPlayer) {
-          const currentRacha = Number(targetPlayer.racha || 3.0);
-          const newRacha = Number(((currentRacha * 3 + Number(score)) / 4).toFixed(2));
-          await db.from('jugadores').update({ racha: newRacha }).eq('id', targetPlayer.id);
+      try {
+        const isClaro = teams.claro.includes(Number(loggedPlayer.id));
+        const equipoVotante = isClaro ? 'claro' : 'oscuro';
+
+        const { error } = await db.from('votos').insert({
+          partido_id: currentMatch.id, 
+          votante_id: loggedPlayer.id,
+          equipo_votante: equipoVotante, 
+          mvp_id: selectedMvpId, 
+          lloron_id: selectedCryId, 
+          puntajes: tempRatings
+        });
+
+        if (error) { 
+          showToast('❌ Error al votar: ' + error.message); 
+          return; 
         }
-      }
 
-      showToast('✅ ¡Votos y estadísticas actualizadas!');
-      await loadAllData();
+        // 1. Sumamos goles individuales leyendo el valor más reciente desde Supabase
+        const golesNuevos = Number(myGoalsScored || 0);
+        if (golesNuevos > 0) {
+          const { data: freshMe } = await db.from('jugadores').select('goles').eq('id', loggedPlayer.id).single();
+          const golesActuales = Number(freshMe?.goles ?? loggedPlayer.goles ?? 0);
+          await db.from('jugadores').update({ goles: golesActuales + golesNuevos }).eq('id', loggedPlayer.id);
+
+          const { data: freshMatch } = await db.from('partidos').select('goleadores_texto').eq('id', currentMatch.id).single();
+          const nuevoEntry = `${loggedPlayer.nombre} x${golesNuevos}`;
+          const textoActual = (freshMatch?.goleadores_texto || '').trim();
+          const textoActualizado = textoActual ? `${textoActual}, ${nuevoEntry}` : nuevoEntry;
+          await db.from('partidos').update({ goleadores_texto: textoActualizado }).eq('id', currentMatch.id);
+        }
+
+        // 2. Actualizamos MVP y Llorón
+        const mvpP = players.find(p => Number(p.id) === Number(selectedMvpId));
+        const cryP = players.find(p => Number(p.id) === Number(selectedCryId));
+        if (mvpP) await db.from('jugadores').update({ mvps: Number(mvpP.mvps || 0) + 1 }).eq('id', mvpP.id);
+        if (cryP) await db.from('jugadores').update({ lloron: Number(cryP.lloron || 0) + 1 }).eq('id', cryP.id);
+
+        // 3. Actualizamos racha solo de los jugadores puntuados
+        for (const [targetId, score] of Object.entries(tempRatings)) {
+          const targetPlayer = players.find(p => Number(p.id) === Number(targetId));
+          if (targetPlayer) {
+            const currentRacha = Number(targetPlayer.racha || 3.0);
+            const newRacha = Number(((currentRacha * 3 + Number(score)) / 4).toFixed(2));
+            await db.from('jugadores').update({ racha: newRacha }).eq('id', targetPlayer.id);
+          }
+        }
+
+        myGoalsScored = 0;
+        tempRatings = {};
+        selectedMvpId = null;
+        selectedCryId = null;
+
+        showToast('✅ ¡Voto y goles guardados!');
+        await loadAllData();
+      } finally {
+        isSubmittingVote = false;
+        if (btn) btn.disabled = false;
+      }
     }
 
     function renderTeams() {
@@ -824,60 +861,84 @@
     }
 
     async function publishNewMatch() {
-      if (!loggedPlayer?.es_admin) return;
+      if (!loggedPlayer?.es_admin || isPublishingMatch) return;
       
-      const teamsToSave = (activeTeamsState.claro && activeTeamsState.claro.length === 7)
-        ? activeTeamsState
-        : (sorteoTemporal && sorteoTemporal.claro.length === 7 ? sorteoTemporal : getMatchTeamsForVoting());
+      const cIds = parseTeamIds(activeTeamsState.claro);
+      const oIds = parseTeamIds(activeTeamsState.oscuro);
 
-      if (!teamsToSave.claro || teamsToSave.claro.length === 0) { 
-        showToast('⚠️ Primero sorteá y publicá los equipos en la pestaña Equipos 7v7'); 
+      if (cIds.length !== 7 || oIds.length !== 7) { 
+        showToast('⚠️ Primero sorteá y publicá los 14 jugadores en Equipos 7v7'); 
         return; 
       }
 
-      const fecha = document.getElementById('admFecha').value.trim() || 'Miércoles';
-      const gC = Number(document.getElementById('admGolesClaro').value);
-      const gO = Number(document.getElementById('admGolesOscuro').value);
-      const txt = document.getElementById('admGoleadoresTexto').value.trim();
-
-      const matchPlayerIds = [...teamsToSave.claro, ...teamsToSave.oscuro];
-
-      for (let pId of matchPlayerIds) {
-        const pObj = players.find(x => Number(x.id) === Number(pId));
-        if (pObj) {
-          const nuevoPj = Number(pObj.pj || 0) + 1;
-          let nuevoPg = Number(pObj.pg || 0);
-          const esClaro = teamsToSave.claro.includes(Number(pId));
-          const esOscuro = teamsToSave.oscuro.includes(Number(pId));
-
-          if ((esClaro && gC > gO) || (esOscuro && gO > gC)) {
-            nuevoPg += 1;
-          }
-
-          await db.from('jugadores').update({
-            pj: nuevoPj,
-            pg: nuevoPg
-          }).eq('id', pId);
-        }
+      const overlap = cIds.filter(id => oIds.includes(id));
+      if (overlap.length > 0) {
+        showToast('⚠️ Hay un jugador repetido en ambos equipos. Volvé a sortear.');
+        return;
       }
 
-      await db.from('partidos').insert({
-        fecha, 
-        goles_claro: gC, 
-        goles_oscuro: gO,
-        equipo_claro: teamsToSave.claro, 
-        equipo_oscuro: teamsToSave.oscuro, 
-        goleadores_texto: txt
-      });
+      isPublishingMatch = true;
+      const btn = document.getElementById('publishMatchBtn');
+      if (btn) btn.disabled = true;
 
-      await db.from('configuracion').delete().eq('clave', 'equipos_activos');
+      try {
+        const fecha = document.getElementById('admFecha').value.trim() || 'Miércoles';
+        const gC = Number(document.getElementById('admGolesClaro').value);
+        const gO = Number(document.getElementById('admGolesOscuro').value);
 
-      sorteoTemporal = null;
-      activeTeamsState = { claro: [], oscuro: [] };
+        // 1. Insertamos el partido en el historial
+        const { error: mErr } = await db.from('partidos').insert({
+          fecha, 
+          goles_claro: gC, 
+          goles_oscuro: gO,
+          equipo_claro: cIds, 
+          equipo_oscuro: oIds, 
+          goleadores_texto: ''
+        });
 
-      showToast('🚀 Partido publicado y equipos del próximo miércoles ocultos');
-      await loadAllData();
-      openTab('home', document.querySelector('.tab-btn'));
+        if (mErr) {
+          showToast('❌ Error al publicar partido: ' + mErr.message);
+          return;
+        }
+
+        // 2. Traemos PJ y PG frescos desde Supabase para sumar sobre tu historial real sin cruzar datos
+        const matchIds = [...cIds, ...oIds];
+        const { data: freshPlayers, error: fpErr } = await db
+          .from('jugadores')
+          .select('id, pj, pg')
+          .in('id', matchIds);
+
+        if (!fpErr && freshPlayers) {
+          for (const p of freshPlayers) {
+            const pId = Number(p.id);
+            const esClaro = cIds.includes(pId);
+            const esOscuro = oIds.includes(pId);
+            if (!esClaro && !esOscuro) continue;
+
+            const nuevoPj = Number(p.pj || 0) + 1;
+            const gano = (esClaro && gC > gO) || (esOscuro && gO > gC);
+            const nuevoPg = Number(p.pg || 0) + (gano ? 1 : 0);
+
+            await db.from('jugadores').update({
+              pj: nuevoPj,
+              pg: nuevoPg
+            }).eq('id', pId);
+          }
+        }
+
+        // 3. Limpiamos equipos activos para cerrar el ciclo
+        await db.from('configuracion').delete().eq('clave', 'equipos_activos');
+
+        sorteoTemporal = null;
+        activeTeamsState = { claro: [], oscuro: [] };
+
+        showToast('🚀 Resultado publicado y PJ/PG actualizados solo a los 14 que jugaron');
+        await loadAllData();
+        openTab('home', document.querySelector('.tab-btn'));
+      } finally {
+        isPublishingMatch = false;
+        if (btn) btn.disabled = false;
+      }
     }
 
     function renderAll() { renderHome(); renderVote(); renderTeams(); renderAdmin(); }

@@ -51,6 +51,11 @@
     .tab-btn.active { background: var(--emerald-dim); color: var(--emerald); border-color: var(--emerald); }
     .tab-btn.admin-tab.active { background: var(--amber-dim); color: var(--amber); border-color: var(--amber); }
 
+    /* Selector de formato 5v5 / 6v6 / 7v7 */
+    .size-selector { display: flex; gap: 6px; margin-bottom: 12px; }
+    .size-btn { flex: 1; padding: 8px; border-radius: 9px; border: 1px solid var(--border); background: #090d16; color: var(--muted); font-weight: 700; font-size: 0.78rem; cursor: pointer; text-align: center; }
+    .size-btn.active { background: var(--emerald-dim); color: var(--emerald); border-color: var(--emerald); }
+
     /* Cards & Layout */
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
     .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
@@ -150,7 +155,7 @@
     <nav class="nav-tabs">
       <button class="tab-btn active" onclick="openTab('home', this)">📊 Inicio</button>
       <button class="tab-btn" onclick="openTab('vote', this)">🗳️ Votar</button>
-      <button class="tab-btn" onclick="openTab('teams', this)">⚖️ Equipos 7v7</button>
+      <button class="tab-btn" onclick="openTab('teams', this)">⚖️ Equipos</button>
       <button class="tab-btn admin-tab" id="adminTabBtn" style="display:none;" onclick="openTab('admin', this)">🛠️ Admin</button>
     </nav>
 
@@ -213,13 +218,20 @@
       </div>
     </section>
 
-    <!-- 3. EQUIPOS 7v7 -->
+    <!-- 3. EQUIPOS -->
     <section id="sec-teams" class="section">
       <div class="card">
         <div class="card-header">
-          <div class="card-title">⚖️ Sorteo 7 vs 7 (<span id="convocadosCount">14/14</span>)</div>
+          <div class="card-title">⚖️ Sorteo <span id="matchSizeTitle">7 vs 7</span> (<span id="convocadosCount">0/14</span>)</div>
           <button class="btn btn-amber" id="sorteoBtn" style="display:none;" onclick="generateBalancedTeams()">🎲 Sortear Parejos</button>
         </div>
+
+        <div class="size-selector" id="sizeSelector" style="display:none;">
+          <button class="size-btn" data-size="5" onclick="setTeamSize(5)">⚽ 5 vs 5 (10)</button>
+          <button class="size-btn" data-size="6" onclick="setTeamSize(6)">⚽ 6 vs 6 (12)</button>
+          <button class="size-btn active" data-size="7" onclick="setTeamSize(7)">⚽ 7 vs 7 (14)</button>
+        </div>
+
         <div id="nonAdminNotice" style="font-size:0.75rem; color:var(--muted); margin-bottom:8px; display:none;">🔒 Solo los administradores pueden armar el sorteo de equipos.</div>
         
         <div class="player-select-grid" id="convocadosGrid" style="grid-template-columns:repeat(auto-fill, minmax(135px, 1fr));"></div>
@@ -234,11 +246,11 @@
           <div class="card-title" style="color:var(--amber);">📝 Publicar Resultado del Partido</div>
         </div>
         <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:8px; margin-bottom:10px;">
-          <input type="text" id="admFecha" class="input" placeholder="Fecha (Ej: Mié 18 Nov)" />
+          <input type="text" id="admFecha" class="input" placeholder="Fecha (Ej: Mié 9 Dic)" />
           <input type="number" id="admGolesClaro" class="input mono" placeholder="Goles Claro" value="0" />
           <input type="number" id="admGolesOscuro" class="input mono" placeholder="Goles Oscuro" value="0" />
         </div>
-        <p style="font-size:0.74rem; color:var(--muted); margin-bottom:10px;">Los goles individuales los carga cada jugador al votar. Solo se suma +1 PJ a los 14 que jugaron y +1 PG a los 7 ganadores.</p>
+        <p style="font-size:0.74rem; color:var(--muted); margin-bottom:10px;">Los goles individuales los carga cada jugador al votar. Solo se suma +1 PJ a los que jugaron y +1 PG a los ganadores.</p>
         <button class="btn btn-amber" id="publishMatchBtn" style="width:100%;" onclick="publishNewMatch()">🚀 Publicar Resultado y Sumar PJ / PG</button>
       </div>
 
@@ -296,6 +308,7 @@
     }
 
     const QUORUM_PER_TEAM = 4;
+    let teamSize = 7; // 5, 6 o 7 jugadores por equipo
     let players = [], currentMatch = null, currentVotes = [];
     let loggedPlayer = null, selectedLoginPlayerId = null;
     let tempRatings = {}, selectedMvpId = null, selectedCryId = null, myGoalsScored = 0;
@@ -323,13 +336,23 @@
       return [...new Set(arr.map(x => Number(typeof x === 'object' && x !== null ? x.id : x)).filter(n => !isNaN(n) && n > 0))];
     }
 
-    // Devuelve exclusivamente los equipos del último partido jugado (nunca los del próximo sorteo)
     function getMatchTeamsForVoting() {
       if (!currentMatch) return { claro: [], oscuro: [] };
       return {
         claro: parseTeamIds(currentMatch.equipo_claro),
         oscuro: parseTeamIds(currentMatch.equipo_oscuro)
       };
+    }
+
+    function setTeamSize(size) {
+      if (!loggedPlayer?.es_admin) return;
+      teamSize = Number(size);
+      const maxPlayers = teamSize * 2;
+      if (selectedConvocados.length > maxPlayers) {
+        selectedConvocados = selectedConvocados.slice(0, maxPlayers);
+      }
+      sorteoTemporal = null;
+      renderTeams();
     }
 
     async function loadAllData() {
@@ -340,7 +363,7 @@
         if (pErr) { showToast('⚠️ Error jugadores: ' + pErr.message); return; }
         players = pData || [];
         if (selectedConvocados.length === 0 && players.length > 0) {
-          selectedConvocados = players.slice(0, 14).map(p => Number(p.id));
+          selectedConvocados = players.slice(0, teamSize * 2).map(p => Number(p.id));
         }
       } catch (e) {
         console.error(e);
@@ -376,6 +399,9 @@
             claro: parseTeamIds(valObj.claro),
             oscuro: parseTeamIds(valObj.oscuro)
           };
+          if (activeTeamsState.claro.length >= 5 && activeTeamsState.claro.length <= 7 && activeTeamsState.claro.length === activeTeamsState.oscuro.length) {
+            teamSize = activeTeamsState.claro.length;
+          }
         } else {
           activeTeamsState = { claro: [], oscuro: [] };
         }
@@ -448,6 +474,7 @@
       const urole = document.getElementById('currentUserRole');
       const adtab = document.getElementById('adminTabBtn');
       const sorteoBtn = document.getElementById('sorteoBtn');
+      const sizeSel = document.getElementById('sizeSelector');
       const nonAdminNotice = document.getElementById('nonAdminNotice');
 
       if (uname) uname.textContent = p.nombre;
@@ -456,6 +483,7 @@
       if (adtab) adtab.style.display = p.es_admin ? 'block' : 'none';
       
       if (sorteoBtn) sorteoBtn.style.display = p.es_admin ? 'inline-flex' : 'none';
+      if (sizeSel) sizeSel.style.display = p.es_admin ? 'flex' : 'none';
       if (nonAdminNotice) nonAdminNotice.style.display = p.es_admin ? 'none' : 'block';
     }
 
@@ -475,7 +503,7 @@
         
         if (todayDisp) {
           todayDisp.innerHTML = `
-            <div style="font-weight:800; text-align:center; margin-bottom:8px; color:var(--emerald);">⚽ EQUIPOS PARA EL MIÉRCOLES ⚽</div>
+            <div style="font-weight:800; text-align:center; margin-bottom:8px; color:var(--emerald);">⚽ EQUIPOS PARA EL MIÉRCOLES (${activeTeamsState.claro.length}v${activeTeamsState.oscuro.length}) ⚽</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px;">
               <div><strong style="color:#fff;">⚪ EQUIPO CLARO</strong><br>${A}</div>
               <div><strong style="color:#fff;">⚫ EQUIPO OSCURO</strong><br>${B}</div>
@@ -585,7 +613,6 @@
       const teams = getMatchTeamsForVoting();
       const matchIds = [...teams.claro, ...teams.oscuro];
 
-      // Bloqueo estricto: si no jugó el último partido, no puede votar
       if (matchIds.length === 0 || !matchIds.includes(Number(loggedPlayer.id))) {
         area.innerHTML = `<div style="padding:14px; background:var(--rose-dim); border:1px solid var(--rose); border-radius:10px; color:#fecdd3; font-size:0.84rem; font-weight:600;">🚫 No jugaste este partido, por lo que no podés votar en esta fecha.</div>`;
         return;
@@ -662,7 +689,6 @@
           return; 
         }
 
-        // 1. Sumamos goles individuales leyendo el valor más reciente desde Supabase
         const golesNuevos = Number(myGoalsScored || 0);
         if (golesNuevos > 0) {
           const { data: freshMe } = await db.from('jugadores').select('goles').eq('id', loggedPlayer.id).single();
@@ -676,13 +702,11 @@
           await db.from('partidos').update({ goleadores_texto: textoActualizado }).eq('id', currentMatch.id);
         }
 
-        // 2. Actualizamos MVP y Llorón
         const mvpP = players.find(p => Number(p.id) === Number(selectedMvpId));
         const cryP = players.find(p => Number(p.id) === Number(selectedCryId));
         if (mvpP) await db.from('jugadores').update({ mvps: Number(mvpP.mvps || 0) + 1 }).eq('id', mvpP.id);
         if (cryP) await db.from('jugadores').update({ lloron: Number(cryP.lloron || 0) + 1 }).eq('id', cryP.id);
 
-        // 3. Actualizamos racha solo de los jugadores puntuados
         for (const [targetId, score] of Object.entries(tempRatings)) {
           const targetPlayer = players.find(p => Number(p.id) === Number(targetId));
           if (targetPlayer) {
@@ -706,9 +730,18 @@
     }
 
     function renderTeams() {
+      const maxPlayers = teamSize * 2;
+      const sizeTitle = document.getElementById('matchSizeTitle');
       const cCount = document.getElementById('convocadosCount');
       const cGrid = document.getElementById('convocadosGrid');
-      if (cCount) cCount.textContent = `${selectedConvocados.length}/14`;
+
+      if (sizeTitle) sizeTitle.textContent = `${teamSize} vs ${teamSize}`;
+      if (cCount) cCount.textContent = `${selectedConvocados.length}/${maxPlayers}`;
+
+      document.querySelectorAll('.size-btn').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.size) === teamSize);
+      });
+
       if (cGrid) {
         cGrid.innerHTML = players.map(p => {
           const sel = selectedConvocados.includes(Number(p.id));
@@ -725,20 +758,22 @@
     function toggleConvocado(id) {
       if (!loggedPlayer?.es_admin) return;
       const numId = Number(id);
+      const maxPlayers = teamSize * 2;
       if (selectedConvocados.includes(numId)) selectedConvocados = selectedConvocados.filter(x => x !== numId);
-      else if (selectedConvocados.length < 14) selectedConvocados.push(numId);
+      else if (selectedConvocados.length < maxPlayers) selectedConvocados.push(numId);
       renderTeams();
     }
 
     function generateBalancedTeams() {
       if (!loggedPlayer?.es_admin) return;
-      if (selectedConvocados.length !== 14) { showToast('⚠️ Seleccioná exactamente 14 jugadores'); return; }
+      const maxPlayers = teamSize * 2;
+      if (selectedConvocados.length !== maxPlayers) { showToast(`⚠️ Seleccioná exactamente ${maxPlayers} jugadores`); return; }
       const pool = players.filter(p => selectedConvocados.includes(Number(p.id)));
       let bestDiff = 999, bestSplit = null;
 
       for (let i = 0; i < 250; i++) {
         const shuf = [...pool].sort(() => Math.random() - 0.5);
-        const A = shuf.slice(0, 7), B = shuf.slice(7, 14);
+        const A = shuf.slice(0, teamSize), B = shuf.slice(teamSize, maxPlayers);
         const sumA = A.reduce((s, p) => s + matchVal(p), 0);
         const sumB = B.reduce((s, p) => s + matchVal(p), 0);
         const diff = Math.abs(sumA - sumB);
@@ -747,7 +782,7 @@
 
       sorteoTemporal = bestSplit;
       renderSortedOutput();
-      showToast('⚖️ Sorteo en vista previa (podés re-sortear o publicar)');
+      showToast(`⚖️ Sorteo ${teamSize}v${teamSize} en vista previa (podés re-sortear o publicar)`);
     }
 
     async function confirmarYPublicarSorteo() {
@@ -780,7 +815,7 @@
       const currentView = sorteoTemporal || (activeTeamsState.claro && activeTeamsState.claro.length > 0 ? activeTeamsState : null);
 
       if (!currentView || !currentView.claro || currentView.claro.length === 0) {
-        tOut.innerHTML = `<div style="text-align:center; color:var(--muted); font-size:0.82rem; margin-top:10px;">Seleccioná a los 14 convocados y tocá "🎲 Sortear Parejos".</div>`;
+        tOut.innerHTML = `<div style="text-align:center; color:var(--muted); font-size:0.82rem; margin-top:10px;">Seleccioná a los ${teamSize * 2} convocados y tocá "🎲 Sortear Parejos".</div>`;
         return;
       }
 
@@ -790,7 +825,7 @@
       const sumB = B.reduce((s, p) => s + matchVal(p), 0).toFixed(1);
 
       tOut.innerHTML = `
-        ${sorteoTemporal ? `<div style="margin-bottom:10px; padding:9px; border-radius:8px; background:var(--amber-dim); border:1px dashed var(--amber); color:#fde68a; font-size:0.76rem; text-align:center;">👀 <b>Vista Previa:</b> Podés volver a sortear todas las veces que quieras antes de publicarlo y enviarlo por WhatsApp.</div>` : ''}
+        ${sorteoTemporal ? `<div style="margin-bottom:10px; padding:9px; border-radius:8px; background:var(--amber-dim); border:1px dashed var(--amber); color:#fde68a; font-size:0.76rem; text-align:center;">👀 <b>Vista Previa (${A.length}v${B.length}):</b> Podés volver a sortear todas las veces que quieras antes de publicarlo y enviarlo por WhatsApp.</div>` : ''}
         <div class="awards-row">
           <div class="card" style="margin:0;">
             <div class="card-header"><strong>⚪ EQUIPO CLARO</strong>${loggedPlayer?.es_admin ? `<span class="mono badge badge-emerald">${sumA} pts</span>` : ''}</div>
@@ -816,7 +851,7 @@
       const A = players.filter(p => currentView.claro.includes(Number(p.id))).map(p => `• ${p.nombre}`).join('\n');
       const B = players.filter(p => currentView.oscuro.includes(Number(p.id))).map(p => `• ${p.nombre}`).join('\n');
       
-      const text = `⚽ *EQUIPOS PARA EL MIÉRCOLES* ⚽\n\n` +
+      const text = `⚽ *EQUIPOS PARA EL MIÉRCOLES (${currentView.claro.length}v${currentView.oscuro.length})* ⚽\n\n` +
                    `⚪ *EQUIPO CLARO*\n${A}\n\n` +
                    `⚫ *EQUIPO OSCURO*\n${B}\n\n` +
                    `¡A dejar todo en la cancha! 🔥`;
@@ -866,8 +901,8 @@
       const cIds = parseTeamIds(activeTeamsState.claro);
       const oIds = parseTeamIds(activeTeamsState.oscuro);
 
-      if (cIds.length !== 7 || oIds.length !== 7) { 
-        showToast('⚠️ Primero sorteá y publicá los 14 jugadores en Equipos 7v7'); 
+      if (cIds.length < 5 || cIds.length > 7 || cIds.length !== oIds.length) { 
+        showToast('⚠️ Primero sorteá y publicá equipos válidos (5v5, 6v6 o 7v7) en Equipos'); 
         return; 
       }
 
@@ -886,7 +921,6 @@
         const gC = Number(document.getElementById('admGolesClaro').value);
         const gO = Number(document.getElementById('admGolesOscuro').value);
 
-        // 1. Insertamos el partido en el historial
         const { error: mErr } = await db.from('partidos').insert({
           fecha, 
           goles_claro: gC, 
@@ -901,7 +935,6 @@
           return;
         }
 
-        // 2. Traemos PJ y PG frescos desde Supabase para sumar sobre tu historial real sin cruzar datos
         const matchIds = [...cIds, ...oIds];
         const { data: freshPlayers, error: fpErr } = await db
           .from('jugadores')
@@ -926,13 +959,12 @@
           }
         }
 
-        // 3. Limpiamos equipos activos para cerrar el ciclo
         await db.from('configuracion').delete().eq('clave', 'equipos_activos');
 
         sorteoTemporal = null;
         activeTeamsState = { claro: [], oscuro: [] };
 
-        showToast('🚀 Resultado publicado y PJ/PG actualizados solo a los 14 que jugaron');
+        showToast(`🚀 Resultado publicado y PJ/PG actualizados solo a los ${matchIds.length} que jugaron`);
         await loadAllData();
         openTab('home', document.querySelector('.tab-btn'));
       } finally {

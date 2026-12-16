@@ -14,7 +14,7 @@
   <style>
     :root {
       --bg: #090d16; --surface: #111827; --surface-2: #1e293b; --border: #26334d;
-      --text: #f8fafc; --muted: #94a3b8; --emerald: #10b981; --emerald-dim: rgba(16,185,129,0.14);
+      --text: #f8fafc; --muted: #94a3b8; --emerald: #8b5cf6; --emerald-dim: rgba(139,92,246,0.16);
       --amber: #f59e0b; --amber-dim: rgba(245,158,11,0.14); --rose: #f43f5e; --rose-dim: rgba(244,63,94,0.14);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -38,7 +38,7 @@
       -webkit-overflow-scrolling: touch;
     }
     .player-chip { padding: 11px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font-weight: 600; font-size: 0.83rem; cursor: pointer; display: flex; align-items: center; gap: 8px; }
-    .player-chip.selected { border-color: var(--emerald); background: var(--emerald-dim); color: #6ee7b7; }
+    .player-chip.selected { border-color: var(--emerald); background: var(--emerald-dim); color: #c4b5fd; }
 
     /* Pop-up Guía PWA */
     .modal-overlay { position: fixed; inset: 0; background: rgba(9,13,22,0.85); z-index: 250; display: flex; align-items: center; justify-content: center; padding: 16px; }
@@ -54,20 +54,20 @@
 
     .nav-tabs { display: flex; gap: 8px; margin: 12px 0 16px; overflow-x: auto; }
     .tab-btn { flex: 1; min-width: 95px; padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-weight: 700; font-size: 0.8rem; cursor: pointer; text-align: center; }
-    .tab-btn.active { background: var(--emerald-dim); color: var(--emerald); border-color: var(--emerald); }
+    .tab-btn.active { background: var(--emerald-dim); color: #c4b5fd; border-color: var(--emerald); }
     .tab-btn.admin-tab.active { background: var(--amber-dim); color: var(--amber); border-color: var(--amber); }
 
     /* Selector de formato 5v5 / 6v6 / 7v7 */
     .size-selector { display: flex; gap: 6px; margin-bottom: 12px; }
     .size-btn { flex: 1; padding: 8px; border-radius: 9px; border: 1px solid var(--border); background: #090d16; color: var(--muted); font-weight: 700; font-size: 0.78rem; cursor: pointer; text-align: center; }
-    .size-btn.active { background: var(--emerald-dim); color: var(--emerald); border-color: var(--emerald); }
+    .size-btn.active { background: var(--emerald-dim); color: #c4b5fd; border-color: var(--emerald); }
 
     /* Cards & Layout */
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
     .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
     .card-title { font-size: 0.92rem; font-weight: 800; }
     .badge { padding: 4px 9px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; }
-    .badge-emerald { background: var(--emerald-dim); color: #34d399; }
+    .badge-emerald { background: var(--emerald-dim); color: #a78bfa; }
     .badge-amber { background: var(--amber-dim); color: #fbbf24; }
 
     .scoreboard { background: #0d1322; border: 1px solid var(--border); border-radius: 14px; padding: 16px 12px; text-align: center; margin-bottom: 12px; }
@@ -83,12 +83,12 @@
     .award-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 11px; display: flex; align-items: center; gap: 10px; }
     .rank-list { display: flex; flex-direction: column; gap: 7px; }
     .rank-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; background: rgba(30,41,59,0.5); border-radius: 9px; font-size: 0.82rem; }
-    .avatar { width: 28px; height: 28px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--border); display: grid; place-items: center; font-size: 0.68rem; font-weight: 800; color: var(--emerald); flex-shrink: 0; }
+    .avatar { width: 28px; height: 28px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--border); display: grid; place-items: center; font-size: 0.68rem; font-weight: 800; color: #a78bfa; flex-shrink: 0; }
 
     /* Votacion */
     .vote-item { display: flex; justify-content: space-between; align-items: center; padding: 9px 11px; background: rgba(30,41,59,0.45); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 7px; }
     .rate-btn { width: 34px; height: 32px; border-radius: 7px; border: 1px solid var(--border); background: #090d16; color: var(--muted); font-weight: 800; cursor: pointer; }
-    .rate-btn.selected { background: var(--emerald); color: #052e16; border-color: var(--emerald); }
+    .rate-btn.selected { background: var(--emerald); color: #ffffff; border-color: var(--emerald); }
     .nominee-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 7px; margin-top: 8px; }
     .nominee-card { padding: 8px; border-radius: 9px; border: 1px solid var(--border); background: #090d16; color: var(--text); font-size: 0.78rem; font-weight: 600; cursor: pointer; text-align: center; }
     .nominee-card.mvp-active { background: var(--amber-dim); border-color: var(--amber); color: #fde68a; }
@@ -96,7 +96,7 @@
 
     .btn { padding: 10px 14px; border-radius: 9px; font-weight: 700; font-size: 0.82rem; border: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-emerald { background: var(--emerald); color: #052e16; }
+    .btn-emerald { background: var(--emerald); color: #ffffff; }
     .btn-amber { background: var(--amber); color: #451a03; }
     .btn-whatsapp { background: #25d366; color: #fff; }
     .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
@@ -107,7 +107,7 @@
     table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
     th, td { padding: 7px 5px; text-align: left; border-bottom: 1px solid var(--border); }
     .stat-input { width: 46px; background: #090d16; border: 1px solid var(--border); color: var(--text); padding: 4px; border-radius: 5px; text-align: center; font-weight: 700; }
-    .toast { position: fixed; bottom: 18px; right: 18px; background: #064e3b; border: 1px solid var(--emerald); color: #ecfdf5; padding: 11px 15px; border-radius: 10px; font-size: 0.8rem; font-weight: 700; display: none; z-index: 300; }
+    .toast { position: fixed; bottom: 18px; right: 18px; background: #2e1065; border: 1px solid var(--emerald); color: #f5f3ff; padding: 11px 15px; border-radius: 10px; font-size: 0.8rem; font-weight: 700; display: none; z-index: 300; }
   </style>
 </head>
 <body>
@@ -116,7 +116,7 @@
   <div class="modal-overlay" id="pwaModal" style="display:none;">
     <div class="modal-card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <h3 style="font-size:0.95rem; font-weight:800; color:var(--emerald);">📱 Fijar App en la Pantalla</h3>
+        <h3 style="font-size:0.95rem; font-weight:800; color:#a78bfa;">📱 Fijar App en la Pantalla</h3>
         <button onclick="closePwaModal()" style="background:none; border:none; color:var(--muted); font-weight:800; font-size:1rem; cursor:pointer;">✕</button>
       </div>
       <div style="font-size:0.78rem; color:var(--muted); line-height:1.5; display:flex; flex-direction:column; gap:8px;">
@@ -167,9 +167,9 @@
 
     <!-- 1. INICIO -->
     <section id="sec-home" class="section active">
-      <div class="card" id="todayMatchCard" style="border-color:var(--emerald); background:rgba(16,185,129,0.04); display:none;">
+      <div class="card" id="todayMatchCard" style="border-color:var(--emerald); background:rgba(139,92,246,0.06); display:none;">
         <div class="card-header">
-          <div class="card-title" style="color:var(--emerald);">⚽ Partido de Hoy / Próximo Sorteo</div>
+          <div class="card-title" style="color:#a78bfa;">⚽ Partido de Hoy / Próximo Sorteo</div>
           <span class="badge badge-emerald">En Vivo</span>
         </div>
         <div id="todayMatchDisplay" style="font-size:0.82rem; color:var(--text); line-height:1.5;"></div>
@@ -218,7 +218,7 @@
     <section id="sec-vote" class="section">
       <div class="card">
         <div class="card-header">
-          <div class="card-title">🗳️ Votación Anónima (<span id="voterNameLabel" style="color:var(--emerald);"></span>)</div>
+          <div class="card-title">🗳️ Votación Anónima (<span id="voterNameLabel" style="color:#a78bfa;"></span>)</div>
         </div>
         <div id="voteContentArea"></div>
       </div>
@@ -509,7 +509,7 @@
         
         if (todayDisp) {
           todayDisp.innerHTML = `
-            <div style="font-weight:800; text-align:center; margin-bottom:8px; color:var(--emerald);">⚽ EQUIPOS PARA EL MIÉRCOLES (${activeTeamsState.claro.length}v${activeTeamsState.oscuro.length}) ⚽</div>
+            <div style="font-weight:800; text-align:center; margin-bottom:8px; color:#a78bfa;">⚽ EQUIPOS PARA EL MIÉRCOLES (${activeTeamsState.claro.length}v${activeTeamsState.oscuro.length}) ⚽</div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px;">
               <div><strong style="color:#fff;">⚪ EQUIPO CLARO</strong><br>${A}</div>
               <div><strong style="color:#fff;">⚫ EQUIPO OSCURO</strong><br>${B}</div>
@@ -575,7 +575,7 @@
       const renderList = (arr, valFn) => arr.slice(0, 6).map((p, i) => `
         <div class="rank-item">
           <div style="display:flex; align-items:center; gap:8px;"><span class="mono" style="color:var(--muted);">${i+1}.</span><div class="avatar">${initials(p.nombre)}</div><strong>${p.nombre}</strong></div>
-          <span class="mono" style="font-weight:700; color:var(--emerald);">${valFn(p)}</span>
+          <span class="mono" style="font-weight:700; color:#a78bfa;">${valFn(p)}</span>
         </div>`).join('');
 
       const rW = document.getElementById('rankWinrate');
@@ -612,7 +612,7 @@
 
       const already = currentVotes.find(v => Number(v.votante_id) === Number(loggedPlayer.id));
       if (already) { 
-        area.innerHTML = `<div style="padding:14px; background:var(--emerald-dim); border-radius:10px; color:#6ee7b7; font-weight:700;">✅ Ya enviaste tu voto anónimo y tus goles en esta fecha.</div>`; 
+        area.innerHTML = `<div style="padding:14px; background:var(--emerald-dim); border-radius:10px; color:#c4b5fd; font-weight:700;">✅ Ya enviaste tu voto anónimo y tus goles en esta fecha.</div>`; 
         return; 
       }
 
@@ -632,9 +632,9 @@
       }
 
       area.innerHTML = `
-        <div style="margin-bottom:16px; padding:12px; background:rgba(16,185,129,0.08); border:1px solid var(--emerald); border-radius:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div style="margin-bottom:16px; padding:12px; background:rgba(139,92,246,0.1); border:1px solid var(--emerald); border-radius:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
           <div>
-            <strong style="font-size:0.84rem; color:var(--emerald);">⚽ ¿Cuántos goles hiciste hoy?</strong>
+            <strong style="font-size:0.84rem; color:#c4b5fd;">⚽ ¿Cuántos goles hiciste hoy?</strong>
             <div style="font-size:0.72rem; color:var(--muted);">Se suman directo a tu tabla histórica.</div>
           </div>
           <div style="display:flex; gap:5px; flex-wrap:wrap;">
